@@ -1,0 +1,120 @@
+-- LocalScript: Thay chân thành mesh (chỉ client thấy)
+-- Thay two constants phía dưới bằng asset id của Korblox leg
+local MESH_ID     = "rbxassetid://PUT_MESH_ID_HERE"      -- ví dụ "rbxassetid://12345678"
+local TEXTURE_ID  = "rbxassetid://PUT_TEXTURE_ID_HERE"   -- hoặc "" nếu không có texture
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- Danh sách tên phần chân cho R15 và R6 mà ta sẽ thay
+local R15_LEGS = {"LeftLowerLeg", "RightLowerLeg"}
+local R6_LEGS  = {"Left Leg", "Right Leg"}
+
+-- Tạo mesh part gắn vào một limb
+local function createKorbloxMeshForLimb(limb)
+    if not limb or not limb:IsA("BasePart") then return nil end
+
+    -- Tạo MeshPart (client-side)
+    local meshPart = Instance.new("MeshPart")
+    meshPart.Name = "KorbloxLeg_Client"
+    meshPart.MeshId = MESH_ID
+    if TEXTURE_ID and TEXTURE_ID ~= "" then
+        meshPart.TextureID = TEXTURE_ID
+    end
+
+    -- Kích thước và vị trí ban đầu lấy theo limb
+    meshPart.Size = limb.Size
+    meshPart.CFrame = limb.CFrame
+    meshPart.Anchored = false
+    meshPart.CanCollide = false
+    meshPart.Parent = limb.Parent  -- parent vào Character để dễ weld
+
+    -- Thêm WeldConstraint để dính mesh vào limb (client-only)
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = meshPart
+    weld.Part1 = limb
+    weld.Parent = meshPart
+
+    return meshPart
+end
+
+-- Hàm áp dụng Korblox legs (ẩn chân gốc, tạo mesh thay thế)
+local function applyKorbloxLegs(character)
+    if not character then return end
+
+    -- danh sách limb tùy loại rig
+    local useR15 = character:FindFirstChild("Humanoid") and character.Humanoid.RigType and character.Humanoid.RigType.Value == Enum.HumanoidRigType.R15
+    local limbNames = useR15 and R15_LEGS or R6_LEGS
+
+    -- lưu mesh đã tạo để có thể xoá khi respawn
+    if character:FindFirstChild("_KorbloxClientMeshes") then
+        character._KorbloxClientMeshes:Destroy()
+    end
+    local container = Instance.new("Folder")
+    container.Name = "_KorbloxClientMeshes"
+    container.Parent = character
+
+    for _, name in ipairs(limbNames) do
+        local limb = character:FindFirstChild(name)
+        if limb and limb:IsA("BasePart") then
+            -- tạo mesh
+            local mesh = createKorbloxMeshForLimb(limb)
+            if mesh then
+                mesh.Parent = container
+            end
+            -- ẩn phần gốc (chỉ trên client)
+            limb.LocalTransparencyModifier = 1
+            -- nếu muốn vô hiệu va chạm của chân gốc trên client:
+            limb.CanCollide = false
+        end
+    end
+end
+
+-- Hàm thu hồi (khi cần tắt hoặc respawn)
+local function removeKorbloxLegs(character)
+    if not character then return end
+    -- restore transparency và xoá mesh client
+    local container = character:FindFirstChild("_KorbloxClientMeshes")
+    if container then
+        for _, v in ipairs(container:GetChildren()) do
+            v:Destroy()
+        end
+        container:Destroy()
+    end
+
+    -- restore LocalTransparencyModifier cho các limb
+    for _, limbName in ipairs(R15_LEGS) do
+        local limb = character:FindFirstChild(limbName)
+        if limb and limb:IsA("BasePart") then
+            limb.LocalTransparencyModifier = 0
+            limb.CanCollide = true
+        end
+    end
+    for _, limbName in ipairs(R6_LEGS) do
+        local limb = character:FindFirstChild(limbName)
+        if limb and limb:IsA("BasePart") then
+            limb.LocalTransparencyModifier = 0
+            limb.CanCollide = true
+        end
+    end
+end
+
+-- Khi character sẵn sàng, áp dụng
+local function onCharacter(char)
+    -- đợi một chút cho rig hoàn tất
+    char:WaitForChild("Humanoid", 5)
+    wait(0.1)
+    removeKorbloxLegs(char)
+    applyKorbloxLegs(char)
+end
+
+if player.Character and player.Character.Parent then
+    onCharacter(player.Character)
+end
+
+player.CharacterAdded:Connect(function(char)
+    -- khi respawn, áp dụng lại
+    onCharacter(char)
+end)
+
+-- Nếu bạn muốn nút bật/tắt, có thể gọi removeKorbloxLegs(player.Character) để tắt.
