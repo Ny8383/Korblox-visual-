@@ -1,6 +1,6 @@
 -- LocalScript: Thay chân thành mesh (chỉ client thấy)
 -- Thay two constants phía dưới bằng asset id của Korblox leg
-local MESH_ID     = "rbxassetid://PUT_MESH_ID_HERE"      -- ví dụ "rbxassetid://12345678"
+local MESH_ID     = local MESH_ID     = "rbxassetid://181221000"      -- ví dụ "rbxassetid://12345678"
 local TEXTURE_ID  = "rbxassetid://PUT_TEXTURE_ID_HERE"   -- hoặc "" nếu không có texture
 
 local Players = game:GetService("Players")
